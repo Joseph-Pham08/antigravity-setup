@@ -1,0 +1,12 @@
+{
+  "description": "Collection of tools for tandem mass spectrometry (MS/MS) analysis, including spectrum preprocessing, GNPS and MoNA spectral library search, SIRIUS formula prediction, and MetFrag and MAGMa fragment annotation.",
+  "displayName": "Mass Spectrometry",
+  "logo": "logo.svg",
+  "name": "mass-spectrometry",
+  "suggestedPrompts": [
+    "Analyze the Q-TOF tandem mass spectrum in spectrum.json (precursor m/z 395.1387, [M-H]-) end-to-end and summarize the chemical evidence for the top candidate.",
+    "Predict the top candidate molecular formulas and fragment-peak formulas for the Q-TOF MS2 spectrum in spectrum.json (precursor m/z 395.1387, [M-H]-) using SIRIUS.",
+    "Search the GNPS reference libraries for experimental MS2 matches (including mass-shifted analogs) to spectrum.json (precursor m/z 395.1387, [M-H]-) within a 0.01 Da tolerance."
+  ],
+  "version": "1.0.2"
+}

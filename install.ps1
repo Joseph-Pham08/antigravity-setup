@@ -33,6 +33,7 @@ Backup-IfExists (Join-Path $GeminiRoot "GEMINI.md") "GEMINI.md"
 Backup-IfExists (Join-Path $ConfigDir "skills") "config\skills"
 Backup-IfExists (Join-Path $ConfigDir "plugins") "config\plugins"
 Backup-IfExists (Join-Path $ConfigDir "mcp_config.json") "config\mcp_config.json"
+Backup-IfExists (Join-Path $GeminiRoot "skills-vault") "skills-vault"
 
 # 2. Copy GEMINI.md
 Copy-Item -Path (Join-Path $RepoDir "GEMINI.md") -Destination (Join-Path $GeminiRoot "GEMINI.md") -Force
@@ -69,7 +70,17 @@ foreach ($sub in @("contexts", "agents", "commands")) {
         Copy-Item -Path $SrcSub -Destination $DstSub -Recurse -Force
     }
 }
-Write-Host "[OK] Installed ECC contexts, agents, and commands" -ForegroundColor Green
+Write-Host "[OK] Installed contexts, agents, and commands" -ForegroundColor Green
+
+# 4c. Copy skills-vault (archived skills/plugins for on-demand discovery)
+$SrcVault = Join-Path $RepoDir "skills-vault"
+$DstVault = Join-Path $GeminiRoot "skills-vault"
+if (Test-Path $SrcVault) {
+    if (Test-Path $DstVault) { Remove-Item $DstVault -Recurse -Force }
+    Copy-Item -Path $SrcVault -Destination $DstVault -Recurse -Force
+    $VaultCount = (Get-ChildItem $DstVault -Filter "SKILL.md" -Recurse -ErrorAction SilentlyContinue).Count
+    Write-Host "[OK] Installed skills-vault ($VaultCount on-demand skills)" -ForegroundColor Green
+}
 
 # 5. Copy mcp_config.json (only if user doesn't have one or confirms overwrite)
 $SrcMcp = Join-Path $RepoDir "mcp_config.json"

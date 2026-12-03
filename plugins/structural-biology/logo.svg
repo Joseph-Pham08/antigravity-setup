@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"
+    viewBox="0 0 960 960" role="img" data-plugin="structural-biology"
+    data-symbol="Sb">
+  <title>Structural Biology (Sb)</title>
+  <desc>Antigravity for Science: Structural Biology</desc>
+  <style>
+    .frame { fill: #F3E8FD; stroke: #8430CE; stroke-width: 28; }
+    .hero { fill: #1f1f1f; }
+    .atom-aura { fill: #ffffff; fill-opacity: 0.7; }
+    .atom-orbit { fill: none; stroke: #8430CE; stroke-width: 14;
+      stroke-linecap: round; }
+    .atom-core { fill: #1f1f1f; }
+    .series-bar { fill: #8430CE; }
+    .shell-on { fill: #8430CE; }
+    .shell-off { fill: #1f1f1f; fill-opacity: 0.16; }
+    @media (prefers-color-scheme: dark) {
+      .frame { fill: #3B2154; stroke: #C58AF9; }
+      .hero { fill: #e3e3e3; }
+      .atom-aura { fill: #1f1f1f; fill-opacity: 0.7; }
+      .atom-orbit { stroke: #C58AF9; }
+      .atom-core { fill: #e3e3e3; }
+      .series-bar { fill: #C58AF9; }
+      .shell-on { fill: #C58AF9; }
+      .shell-off { fill: #e3e3e3; fill-opacity: 0.22; }
+    }
+  </style>
+  <rect class="frame" x="134" y="134" width="692" height="692" rx="100"/>
+  <circle class="atom-aura" cx="700" cy="268" r="68"/>
+  <g transform="translate(700, 268)">
+    <ellipse class="atom-orbit" rx="52" ry="20" transform="rotate(-45)"/>
+    <ellipse class="atom-orbit" rx="52" ry="20" transform="rotate(45)"/>
+    <circle class="atom-core" r="14"/>
+  </g>
+  <path class="hero" d="M429.8 530.3Q429.8 517 420.5 509.9Q411.1 502.8 386.7 494.9Q362.3 487 348.1 479.4Q309.4 458.4 309.4 423Q309.4 404.5 319.8 390.1Q330.2 375.6 349.6 367.5Q369.1 359.4 393.3 359.4Q417.7 359.4 436.7 368.2Q455.8 377 466.3 393.1Q476.9 409.2 476.9 429.7H430Q430 414.1 420.2 405.4Q410.3 396.7 392.5 396.7Q375.3 396.7 365.8 404Q356.2 411.2 356.2 423.1Q356.2 434.2 367.4 441.7Q378.6 449.2 400.3 455.8Q440.3 467.8 458.6 485.6Q476.9 503.4 476.9 530Q476.9 559.5 454.5 576.3Q432.2 593.1 394.4 593.1Q368.1 593.1 346.6 583.5Q325 573.9 313.7 557.2Q302.3 540.5 302.3 518.4H349.4Q349.4 556.1 394.4 556.1Q411.1 556.1 420.5 549.3Q429.8 542.5 429.8 530.3ZM658 507Q658 547.7 640.6 570.4Q623.3 593.1 592.2 593.1Q564.7 593.1 548.3 572L546.2 590H505.6V350H550.8V436.1Q566.4 417.8 591.9 417.8Q622.8 417.8 640.4 440.5Q658 463.3 658 504.5ZM612.8 503.8Q612.8 478.1 604.7 466.3Q596.6 454.5 580.5 454.5Q558.9 454.5 550.8 472.2V538.9Q559.1 556.7 580.8 556.7Q602.7 556.7 609.5 535.2Q612.8 524.8 612.8 503.8Z"/>
+  <rect class="series-bar" x="224" y="726" width="224" height="20"
+      rx="10"/>
+  <circle class="shell-on" cx="616" cy="736" r="10"/>
+  <circle class="shell-on" cx="646" cy="736" r="10"/>
+  <circle class="shell-on" cx="676" cy="736" r="10"/>
+  <circle class="shell-off" cx="706" cy="736" r="10"/>
+  <circle class="shell-off" cx="736" cy="736" r="10"/>
+</svg>
