@@ -1,0 +1,26 @@
+name: GitHub Trending Radar (Telegram)
+
+on:
+  schedule:
+    # Runs daily at 08:00 AM ICT (01:00 UTC)
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+jobs:
+  send-radar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch trending repos and send to Telegram
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python scripts/trending_radar.py
