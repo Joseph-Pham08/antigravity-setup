@@ -71,18 +71,28 @@ def main() -> None:
     if not bot_token or not chat_id:
         raise SystemExit("Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID secret.")
 
-    since_7d = (datetime.date.today() - datetime.timedelta(days=7)).isoformat()
+    since_60d = (datetime.date.today() - datetime.timedelta(days=60)).isoformat()
     since_30d = (datetime.date.today() - datetime.timedelta(days=30)).isoformat()
 
-    # 1. Hot AI Agent / Skills / MCP repos created or updated recently
-    agent_repos = github_search(
-        f'(topic:agent-skills OR topic:mcp OR topic:ai-agents OR "agent skills" in:name,description) pushed:>={since_7d} stars:>=50',
-        per_page=6,
+    # 1. Hot AI Agent / Skills / MCP repos created recently (separate queries; GitHub Search ignores parens around topic:)
+    raw_agent_repos = (
+        github_search(f"topic:agent-skills created:>={since_60d} stars:>=30", per_page=5)
+        + github_search(f"topic:mcp created:>={since_60d} stars:>=50", per_page=5)
+        + github_search(f"topic:ai-agents created:>={since_60d} stars:>=100", per_page=5)
     )
+    agent_by_name: dict[str, dict] = {}
+    for r in raw_agent_repos:
+        agent_by_name.setdefault(r["full_name"], r)
+    agent_repos = sorted(
+        agent_by_name.values(),
+        key=lambda r: r.get("stargazers_count", 0),
+        reverse=True,
+    )
+
     # 2. Newly created breakout repos in the last 30 days
     breakout_repos = github_search(
         f"created:>={since_30d} stars:>=200",
-        per_page=6,
+        per_page=10,
     )
 
     seen: set[str] = set()
@@ -98,6 +108,8 @@ def main() -> None:
         lines.append(format_repo_line(count_a, r))
         if count_a >= 5:
             break
+    if count_a == 0:
+        lines.append("<i>(Chưa có repo mới nổi bật)</i>")
 
     lines.append("\n<b>🚀 Repo mới nổi (tạo trong 30 ngày):</b>")
     count_b = 0
@@ -109,6 +121,8 @@ def main() -> None:
         lines.append(format_repo_line(count_b, r))
         if count_b >= 5:
             break
+    if count_b == 0:
+        lines.append("<i>(Chưa có repo mới nổi bật)</i>")
 
     message = "\n".join(lines)
     if len(message) > 4000:
