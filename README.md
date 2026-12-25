@@ -1,6 +1,6 @@
 # Antigravity Setup Pack
 
-Bộ cấu hình **Antigravity** tối ưu sẵn cho Windows — không trùng lặp skill và **tối ưu Customization Token Budget (< 20.000 tokens, 0 excluded)**, gồm **862 skill** (**152** skill cốt lõi nạp thường trực + **710** skill trong `skills-vault/` nạp theo nhu cầu), **72 agent profiles**, **99 workflow commands**, **3 context modes**, **Global Rules**, **MCP Chrome DevTools + Catalog**, và script **`install.ps1`** cài đặt tự động.
+Bộ cấu hình **Antigravity** tối ưu sẵn cho Windows — không trùng lặp skill và **tối ưu Customization Token Budget (< 20.000 tokens, 0 excluded)**, gồm **866 skill** (**155** skill cốt lõi nạp thường trực + **711** skill trong `skills-vault/` nạp theo nhu cầu), **72 agent profiles**, **99 workflow commands**, **3 context modes**, **Global Rules**, **MCP Chrome DevTools + Catalog**, và script **`install.ps1`** cài đặt tự động.
 
 ---
 
@@ -19,12 +19,12 @@ Bộ cấu hình **Antigravity** tối ưu sẵn cho Windows — không trùng l
 
 ---
 
-### 2. Kiến trúc 2 tầng Skill (152 Active Core + 710 `skills-vault/`)
+### 2. Kiến trúc 2 tầng Skill (155 Active Core + 711 `skills-vault/`)
 Để không bị vượt trần **20.000 tokens** của Antigravity (`excluded`), các skill được chia thông minh làm 2 tầng:
-- **Tầng Active thường trực (`skills/` 50 skills + `plugins/` 102 skills = 152 skills):**
+- **Tầng Active thường trực (`skills/` 53 skills + `plugins/` 102 skills = 155 skills):**
   - **Plugins cốt lõi:** `antigravity-kit-plugin` (11), `openspec-plugin` (12), `developer-power-skills` (20 — `docx`, `pdf`, `pptx`, `xlsx`, `bmad-os-review-pr`, `mcp-builder`, `wrangler`, `vercel-react-best-practices`...), `elite-workflows-and-taste` (28 — `impeccable`, `design-taste-frontend`, `qa`, `ship`, `plan-*`...), `chrome-devtools-plugin` (6), `modern-web-guidance-plugin` (2), `social-media-skills` (19), `gdocs`/`gsheets`/`gdrive`/`gslides` (4), plus `firebase`, `flutter`, `google-antigravity-sdk`, `google_maps_platform`.
-  - **Standalone Skills cốt lõi (`skills/`):** Python/FastAPI/TS/Prisma/Postgres/Redis/Docker, AI/LLM (`prompt-optimizer`, `prompt-caching-strategy`, `cost-aware-llm-pipeline`, `agent-eval`, `verification-loop`), Frontend/UI/GSAP/Playwright, Spec/Review/TDD/Security/Git/Vercel.
-- **Tầng Kho lưu trữ On-Demand (`skills-vault/` — 382 standalone + 328 plugin skills = 710 skills):**
+  - **Standalone Skills cốt lõi (`skills/`):** Python/FastAPI/TS/Prisma/Postgres/Redis/Docker, AI/LLM (`prompt-optimizer`, `prompt-caching-strategy`, `cost-aware-llm-pipeline`, `agent-eval`, `verification-loop`), Frontend/UI/GSAP/Playwright (`gemini-frontend-design`, `nano-banana-parallax`...), Research (`deep-research`, `research-visuals`), Spec/Review/TDD/Security/Git/Vercel.
+- **Tầng Kho lưu trữ On-Demand (`skills-vault/` — 383 standalone + 328 plugin skills = 711 skills):**
   - **Design, Media & Cloud:** `figma` (38), `cloudflare` (24), `canva` (12), `invideo` (11), `mobbin` (4), `kling-ai` (3), `android-cli-plugin` (3), `unity` (1).
   - **Nghiên cứu Khoa học:** `scientific-agent-skills` (159), `genomics` (18), `structural-biology` (16), `chemistry` (14), `mass-spectrometry` (13), `scientific-literature` (11), `science-overview` (1).
   - **Ngôn ngữ & Ngách khác (`skills-vault/skills/`):** WordPress (13), Go/Rust/Java/C++/C#/Swift/Kotlin/Laravel/Rails, Homelab, Healthcare, Crypto/Web3, Remotion/Manim...
