@@ -4,6 +4,7 @@ import datetime
 import html
 import json
 import os
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -41,8 +42,12 @@ def send_telegram(bot_token: str, chat_id: str, text: str) -> None:
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        result = json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            result = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Telegram API HTTP {exc.code}: {body}") from None
     if not result.get("ok"):
         raise RuntimeError(f"Telegram API error: {result}")
 
@@ -106,6 +111,8 @@ def main() -> None:
             break
 
     message = "\n".join(lines)
+    if len(message) > 4000:
+        message = message[:3997] + "..."
     send_telegram(bot_token, chat_id, message)
     print(f"Sent {count_a + count_b} repos to Telegram.")
 
