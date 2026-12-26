@@ -2,8 +2,8 @@ name: GitHub Trending Radar (Telegram)
 
 on:
   schedule:
-    # Runs daily at 08:00 AM ICT (01:00 UTC)
-    - cron: "0 1 * * *"
+    # Runs daily at 08:25 AM ICT (01:25 UTC)
+    - cron: "25 1 * * *"
   workflow_dispatch:
 
 jobs:
