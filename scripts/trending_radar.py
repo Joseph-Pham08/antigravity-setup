@@ -1,18 +1,17 @@
-"""Fetch trending AI/Agent/Skills/Dev GitHub repos and send a digest to Telegram."""
+"""Fetch trending AI/Agent/Skills/Dev GitHub repos, summarize in Vietnamese, and send to Telegram."""
 
+import base64
 import datetime
 import html
 import json
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
 
 
-def github_search(query: str, per_page: int = 8) -> list[dict]:
-    """Query GitHub Search API for repositories."""
-    encoded = urllib.parse.quote(query)
-    url = f"https://api.github.com/search/repositories?q={encoded}&sort=stars&order=desc&per_page={per_page}"
+def _gh_headers() -> dict[str, str]:
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": "antigravity-trending-radar",
@@ -20,11 +19,113 @@ def github_search(query: str, per_page: int = 8) -> list[dict]:
     gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
     if gh_token:
         headers["Authorization"] = f"Bearer {gh_token}"
+    return headers
 
-    req = urllib.request.Request(url, headers=headers)
+
+def github_search(query: str, per_page: int = 8) -> list[dict]:
+    """Query GitHub Search API for repositories."""
+    encoded = urllib.parse.quote(query)
+    url = f"https://api.github.com/search/repositories?q={encoded}&sort=stars&order=desc&per_page={per_page}"
+    req = urllib.request.Request(url, headers=_gh_headers())
     with urllib.request.urlopen(req, timeout=20) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     return data.get("items", [])
+
+
+def fetch_readme_snippet(full_name: str, max_chars: int = 400) -> str:
+    """Fetch a short plain-text snippet from a repo's README when description is empty."""
+    url = f"https://api.github.com/repos/{full_name}/readme"
+    req = urllib.request.Request(url, headers=_gh_headers())
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        raw_b64 = data.get("content", "")
+        if not raw_b64:
+            return ""
+        text = base64.b64decode(raw_b64).decode("utf-8", errors="replace")
+        # Strip markdown images, badges, HTML tags, and excessive whitespace
+        text = re.sub(r"!\[[^\]]*\]\([^)]+\)", " ", text)
+        text = re.sub(r"<[^>]+>", " ", text)
+        text = re.sub(r"[#*`>\[\]]+", " ", text)
+        text = re.sub(r"\s+", " ", text).strip()
+        return text[:max_chars]
+    except Exception:
+        return ""
+
+
+def summarize_vietnamese_llm(repos: list[dict]) -> dict[str, str]:
+    """Use GitHub Models (free with GITHUB_TOKEN + models:read) to write concise Vietnamese descriptions."""
+    gh_token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if not gh_token or not repos:
+        return {}
+
+    items_for_prompt = []
+    for r in repos:
+        desc = (r.get("description") or "").strip()
+        if not desc:
+            desc = fetch_readme_snippet(r["full_name"])
+        items_for_prompt.append({
+            "repo": r["full_name"],
+            "language": r.get("language") or "Other",
+            "info": desc or "No description",
+        })
+
+    prompt = (
+        "Bạn là biên tập viên công nghệ. Với mỗi repo GitHub trong danh sách JSON sau, "
+        "hãy viết ĐÚNG 1 câu mô tả bằng tiếng Việt tự nhiên, súc tích, dễ hiểu (tối đa 120 ký tự), "
+        "nêu rõ repo đó làm gì. Nếu không có thông tin gì thì ghi 'Chưa có mô tả chi tiết'.\n"
+        "Chỉ trả về duy nhất 1 JSON object dạng {\"owner/repo\": \"mô tả tiếng Việt\", ...}, "
+        "không thêm markdown hay giải thích.\n\n"
+        f"{json.dumps(items_for_prompt, ensure_ascii=False)}"
+    )
+
+    payload = json.dumps({
+        "model": "openai/gpt-4o-mini",
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.2,
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        "https://models.github.ai/inference/chat/completions",
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {gh_token}",
+            "Content-Type": "application/json",
+            "Accept": "application/vnd.github+json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            result = json.loads(resp.read().decode("utf-8"))
+        content = result["choices"][0]["message"]["content"].strip()
+        # Strip optional ```json ... ``` fences
+        content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content, flags=re.DOTALL).strip()
+        parsed = json.loads(content)
+        if isinstance(parsed, dict):
+            return {str(k): str(v).strip() for k, v in parsed.items() if v}
+    except Exception as exc:
+        print(f"GitHub Models fallback triggered: {exc}")
+    return {}
+
+
+def translate_to_vietnamese_fallback(text: str) -> str:
+    """Fallback free translation to Vietnamese via Google Translate public endpoint."""
+    cleaned = text.strip()
+    if not cleaned:
+        return "Chưa có mô tả chi tiết."
+    encoded = urllib.parse.quote(cleaned[:300])
+    url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q={encoded}"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        translated = "".join(part[0] for part in data[0] if part and part[0]).strip()
+        if translated:
+            return translated
+    except Exception:
+        pass
+    return cleaned
 
 
 def send_telegram(bot_token: str, chat_id: str, text: str) -> None:
@@ -52,15 +153,15 @@ def send_telegram(bot_token: str, chat_id: str, text: str) -> None:
         raise RuntimeError(f"Telegram API error: {result}")
 
 
-def format_repo_line(idx: int, repo: dict) -> str:
-    """Format one repository entry as an HTML list item."""
+def format_repo_line(idx: int, repo: dict, vi_desc: str) -> str:
+    """Format one repository entry as an HTML list item with Vietnamese description."""
     name = html.escape(repo["full_name"])
     url = html.escape(repo["html_url"])
     stars = repo.get("stargazers_count", 0)
     lang = html.escape(repo.get("language") or "Other")
-    desc = (repo.get("description") or "No description").strip()
-    if len(desc) > 110:
-        desc = desc[:107].rstrip() + "..."
+    desc = vi_desc.strip() or "Chưa có mô tả chi tiết."
+    if len(desc) > 150:
+        desc = desc[:147].rstrip() + "..."
     desc = html.escape(desc)
     return f"{idx}. <a href=\"{url}\"><b>{name}</b></a> (⭐ {stars:,} · {lang})\n   <i>{desc}</i>"
 
@@ -96,39 +197,54 @@ def main() -> None:
     )
 
     seen: set[str] = set()
-    lines = [f"🔥 <b>GitHub Radar ({datetime.date.today().isoformat()})</b>\n"]
-
-    lines.append("<b>🤖 AI Agent / Skills / MCP đang hot:</b>")
-    count_a = 0
+    selected_a: list[dict] = []
     for r in agent_repos:
         if r["full_name"] in seen:
             continue
         seen.add(r["full_name"])
-        count_a += 1
-        lines.append(format_repo_line(count_a, r))
-        if count_a >= 5:
+        selected_a.append(r)
+        if len(selected_a) >= 5:
             break
-    if count_a == 0:
-        lines.append("<i>(Chưa có repo mới nổi bật)</i>")
 
-    lines.append("\n<b>🚀 Repo mới nổi (tạo trong 30 ngày):</b>")
-    count_b = 0
+    selected_b: list[dict] = []
     for r in breakout_repos:
         if r["full_name"] in seen:
             continue
         seen.add(r["full_name"])
-        count_b += 1
-        lines.append(format_repo_line(count_b, r))
-        if count_b >= 5:
+        selected_b.append(r)
+        if len(selected_b) >= 5:
             break
-    if count_b == 0:
+
+    all_selected = selected_a + selected_b
+    vi_map = summarize_vietnamese_llm(all_selected)
+    for r in all_selected:
+        if r["full_name"] not in vi_map:
+            raw_desc = (r.get("description") or "").strip()
+            if not raw_desc:
+                raw_desc = fetch_readme_snippet(r["full_name"], max_chars=220)
+            vi_map[r["full_name"]] = translate_to_vietnamese_fallback(raw_desc)
+
+    lines = [f"🔥 <b>GitHub Radar ({datetime.date.today().isoformat()})</b>\n"]
+
+    lines.append("<b>🤖 AI Agent / Skills / MCP đang hot:</b>")
+    if selected_a:
+        for idx, r in enumerate(selected_a, start=1):
+            lines.append(format_repo_line(idx, r, vi_map[r["full_name"]]))
+    else:
+        lines.append("<i>(Chưa có repo mới nổi bật)</i>")
+
+    lines.append("\n<b>🚀 Repo mới nổi (tạo trong 30 ngày):</b>")
+    if selected_b:
+        for idx, r in enumerate(selected_b, start=1):
+            lines.append(format_repo_line(idx, r, vi_map[r["full_name"]]))
+    else:
         lines.append("<i>(Chưa có repo mới nổi bật)</i>")
 
     message = "\n".join(lines)
     if len(message) > 4000:
         message = message[:3997] + "..."
     send_telegram(bot_token, chat_id, message)
-    print(f"Sent {count_a + count_b} repos to Telegram.")
+    print(f"Sent {len(all_selected)} repos to Telegram (LLM summarized: {len(vi_map)}).")
 
 
 if __name__ == "__main__":
