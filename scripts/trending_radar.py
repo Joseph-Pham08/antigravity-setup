@@ -83,6 +83,7 @@ def summarize_vietnamese_llm(repos: list[dict]) -> dict[str, str]:
         "model": "openai/gpt-4o-mini",
         "messages": [{"role": "user", "content": prompt}],
         "temperature": 0.2,
+        "response_format": {"type": "json_object"},
     }).encode("utf-8")
 
     req = urllib.request.Request(
@@ -92,40 +93,63 @@ def summarize_vietnamese_llm(repos: list[dict]) -> dict[str, str]:
             "Authorization": f"Bearer {gh_token}",
             "Content-Type": "application/json",
             "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
         },
         method="POST",
     )
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
-            result = json.loads(resp.read().decode("utf-8"))
+            raw_body = resp.read().decode("utf-8", errors="replace")
+        result = json.loads(raw_body)
         content = result["choices"][0]["message"]["content"].strip()
         # Strip optional ```json ... ``` fences
         content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content, flags=re.DOTALL).strip()
         parsed = json.loads(content)
         if isinstance(parsed, dict):
             return {str(k): str(v).strip() for k, v in parsed.items() if v}
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="replace")[:200]
+        print(f"GitHub Models HTTP {exc.code}: {err_body}")
     except Exception as exc:
-        print(f"GitHub Models fallback triggered: {exc}")
+        print(f"GitHub Models error: {exc}")
     return {}
 
 
-def translate_to_vietnamese_fallback(text: str) -> str:
-    """Fallback free translation to Vietnamese via Google Translate public endpoint."""
+def translate_to_vietnamese_fallback(text: str) -> tuple[str, str]:
+    """Fallback free translation to Vietnamese (Google Translate -> MyMemory). Returns (text, source)."""
     cleaned = text.strip()
     if not cleaned:
-        return "Chưa có mô tả chi tiết."
-    encoded = urllib.parse.quote(cleaned[:300])
-    url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q={encoded}"
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        return "Chưa có mô tả chi tiết.", "empty"
+
+    snippet = cleaned[:300]
+
+    # Try 1: Google Translate public gtx endpoint
     try:
+        encoded = urllib.parse.quote(snippet)
+        url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q={encoded}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=10) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         translated = "".join(part[0] for part in data[0] if part and part[0]).strip()
-        if translated:
-            return translated
-    except Exception:
-        pass
-    return cleaned
+        if translated and translated.lower() != snippet.lower():
+            return translated, "gtx"
+    except Exception as exc:
+        print(f"GTX translate error: {exc}")
+
+    # Try 2: MyMemory free translation API (works reliably from GitHub Actions IPs)
+    try:
+        encoded = urllib.parse.quote(snippet)
+        url = f"https://api.mymemory.translated.net/get?q={encoded}&langpair=en|vi"
+        req = urllib.request.Request(url, headers={"User-Agent": "antigravity-trending-radar"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        translated = (data.get("responseData") or {}).get("translatedText", "").strip()
+        if translated and "MYMEMORY WARNING" not in translated.upper():
+            return translated, "mymemory"
+    except Exception as exc:
+        print(f"MyMemory translate error: {exc}")
+
+    return cleaned, "raw"
 
 
 def send_telegram(bot_token: str, chat_id: str, text: str) -> None:
@@ -217,12 +241,15 @@ def main() -> None:
 
     all_selected = selected_a + selected_b
     vi_map = summarize_vietnamese_llm(all_selected)
+    source_counts = {"llm": len(vi_map), "gtx": 0, "mymemory": 0, "raw": 0, "empty": 0}
     for r in all_selected:
         if r["full_name"] not in vi_map:
             raw_desc = (r.get("description") or "").strip()
             if not raw_desc:
                 raw_desc = fetch_readme_snippet(r["full_name"], max_chars=220)
-            vi_map[r["full_name"]] = translate_to_vietnamese_fallback(raw_desc)
+            translated, src = translate_to_vietnamese_fallback(raw_desc)
+            vi_map[r["full_name"]] = translated
+            source_counts[src] = source_counts.get(src, 0) + 1
 
     lines = [f"🔥 <b>GitHub Radar ({datetime.date.today().isoformat()})</b>\n"]
 
@@ -244,7 +271,9 @@ def main() -> None:
     if len(message) > 4000:
         message = message[:3997] + "..."
     send_telegram(bot_token, chat_id, message)
-    print(f"Sent {len(all_selected)} repos to Telegram (LLM summarized: {len(vi_map)}).")
+    print(f"Sent {len(all_selected)} repos to Telegram | sources={source_counts}")
+    for r in all_selected[:2]:
+        print(f"Sample -> {r['full_name']}: {vi_map[r['full_name']]}")
 
 
 if __name__ == "__main__":
